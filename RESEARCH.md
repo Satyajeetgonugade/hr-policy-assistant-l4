@@ -1,47 +1,159 @@
-# Research note (one page)
+# Research Note
+## AI-Powered HR Policy Assistant – Tarangini Softworks
+**AZ4C Campus Challenge | Level 4**
 
-## 1. Chunking: how I split the handbook
+## 1. Chunking Strategy: How the Handbook Is Split
 
-Experiments were run on `tests/benchmark_qa.json` (29 covered questions, 6 out-of-scope questions) using `scripts/evaluate_research.py` with plain BM25 (no query expansion) to isolate chunking quality:
+I conducted experiments using `tests/benchmark_qa.json`, containing 29 covered questions and 6 out-of-scope questions. The experiments were performed using `scripts/evaluate_research.py` with plain BM25 retrieval (without query expansion) to isolate the impact of different chunking strategies.
 
-| Option | How it works | Good for | Problem I found |
-| --- | --- | --- | --- |
-| By section heading | Split on `### X.Y` headings across all chapters (including Appendix A) | Keeping rules, tables, and worked examples intact in one unit | Returned superseded Appendix A sections (`A.1`–`A.4`) on policy queries; Top-1: **23 / 29** (Top-3: 28 / 29) |
-| Fixed size (120 words) with overlap | Sliding 120-word window with 30-word overlap across raw markdown | Uniform chunk lengths for token-limited models | Split tables and rules across chunk boundaries and lost section headings; Top-1: **6 / 29** (Top-3: 13 / 29) |
-| Structure-aware active sections | Parse `##` chapters and `###` sections, exclude `Appendix A` from active retrieval, extract `Appendix B` abbreviations | Grounding every answer in a single active section without superseded leakage | Slightly fewer matches before query expansion on two-part questions; Top-1: **26 / 29** (Top-3: 28 / 29) |
+| Approach | Method | Advantages | Limitations and Results |
+|---|---|---|---|
+| Section-heading-based | Splits content using `### X.Y` headings across all chapters, including Appendix A. | Preserves policy rules, tables, and examples within a single section. | Retrieved superseded Appendix A sections (A.1–A.4) for active policy queries. Top-1: **23/29**; Top-3: **28/29**. |
+| Fixed-size chunking | Uses 120-word sliding windows with 30-word overlap across raw Markdown. | Provides uniform chunk sizes suitable for token-limited models. | Splits tables and policy rules across boundaries and may lose section headings. Top-1: **6/29**; Top-3: **13/29**. |
+| Structure-aware active sections | Parses `##` chapter headings and `###` section headings, excludes Appendix A from active retrieval, and extracts Appendix B abbreviations. | Preserves complete policy sections while preventing outdated policy information from entering retrieval. | Slightly fewer matches on some two-part questions before query expansion. Top-1: **26/29**; Top-3: **28/29**. |
 
-**I chose:** Structure-aware active section chunking (`assistant/chunker.py`) **because:** each policy rule, markdown table, and worked example in the handbook already lives inside one `### X.Y` section (~60–150 words), and tagging/excluding `Appendix A` eliminates superseded policy leakage while preserving exact section IDs (`"4.2 Earned leave"`).
+**Selected Approach: Structure-Aware Active Section Chunking**
 
-## 2. Retrieval: how I find the right section
+I selected structure-aware chunking, implemented in `assistant/chunker.py`, because the handbook already organizes its policies, tables, and worked examples into individual `### X.Y` sections, typically containing 60–150 words.
 
-Evaluated on the 29 covered questions over active handbook sections (`scripts/evaluate_research.py`), plus an additional polysemy test on `"give me leave structure"` against locally cached `all-MiniLM-L6-v2` embeddings:
+This approach preserves complete policy context, maintains exact section identifiers (e.g., `4.2 Earned leave`), and prevents outdated information from Appendix A from being retrieved as an active policy.
 
-| Option | How it works | Good for | Problem I found |
-| --- | --- | --- | --- |
-| Keyword (BM25) | Okapi BM25 ([Robertson & Zaragoza, 2009](https://www.staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf)) with higher weight (`3.5x`) on section titles than chapter titles (`0.6x`) and body (`1.0x`), plus `0.25x` dampening on meta-intent words (`structure`, `overview`, `types`) | Exact numbers, grade codes (`G2`, `G4`), and section terms | Missed paraphrases (`RAM` vs `memory`, `office badge` vs `ID card`) without synonyms; Top-1: **26 / 29** |
-| Vector search (TF-IDF / neural embeddings) | Word `(1,2)` + char `(3,5)` n-gram TF-IDF cosine ([scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)); also probed `all-MiniLM-L6-v2` | Morphological variants (`freelance`/`freelancing`) and semantic similarity | TF-IDF Top-1: **25 / 29**; `all-MiniLM-L6-v2` ranked `8.5 Exit interview` (`0.399`) above `4.2 Earned leave` (`0.336`) on `"give me leave structure"` due to `"leave"` polysemy and adds ~2 GB PyTorch overhead |
-| Hybrid (Chosen) | BM25 + TF-IDF word/char cosine combined via Reciprocal Rank Fusion ([Cormack et al., 2009](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf)), HR synonym/Appendix B expansion, meta-intent separation, chapter-title boost, and Part-1 query splitting | Exact tokens, paraphrases, two-part queries, and broad overview queries (`"leave structure"` vs `"salary structure"`) with lightweight dependencies | Single-query Top-1 was **27 / 29**; adding injection sanitization and Part-1 splitting raised Top-1 to **29 / 29** |
+## 2. Retrieval Strategy: How the Relevant Policy Is Identified
 
-**I chose:** Hybrid retrieval (`assistant/retriever.py`) + chapter-overview synthesis (`assistant/extractor.py`) + optional grounded LLM (`assistant/llm_qa.py`) **because:** it achieves **29 / 29** Top-1 retrieval on the benchmark, disambiguates intent queries like `"give me leave structure"` (`4.1`–`4.7`) from `"salary structure"` (`17.2`), installs in seconds on any fresh machine, and pairs seamlessly with AZ4C's `LLM_BASE_URL` endpoint.
+I evaluated retrieval performance using the 29 covered questions across active handbook sections through `scripts/evaluate_research.py`. I also conducted an additional polysemy experiment using the query "give me leave structure" against locally cached `all-MiniLM-L6-v2` embeddings.
 
-## 3. Stopping made-up answers
+| Approach | Method | Advantages | Limitations and Results |
+|---|---|---|---|
+| Keyword-based (BM25) | Implements Okapi BM25 [Robertson & Zaragoza, 2009], with 3.5x weight for section titles, 0.6x for chapter titles, and 1.0x for body content. Meta-intent terms receive 0.25x weight. | Effective for exact numbers, grade codes (G2, G4), and policy terminology. | Struggles with paraphrases such as RAM vs. memory and office badge vs. ID card without synonym expansion. Top-1: **26/29**. |
+| Vector-based retrieval | Uses word (1,2) and character (3,5) n-gram TF-IDF cosine similarity. Also evaluates `all-MiniLM-L6-v2` embeddings. | Captures morphological variations and semantic similarities. | TF-IDF Top-1: **25/29**. MiniLM incorrectly ranked `8.5 Exit interview` (0.399) above `4.2 Earned leave` (0.336) for "give me leave structure" due to ambiguity in the word "leave". It also introduces approximately 2 GB of PyTorch overhead. |
+| Hybrid retrieval (Selected) | Combines BM25 and TF-IDF word/character similarity using Reciprocal Rank Fusion (RRF), HR-specific synonym expansion, Appendix B abbreviation expansion, meta-intent separation, chapter-title boosting, and Part-1 query splitting. | Handles exact terminology, paraphrases, multi-part questions, and broad queries such as "leave structure" versus "salary structure". | Initial single-query Top-1: **27/29**. With prompt-injection sanitization and Part-1 splitting: **29/29**. |
 
-1. **Abstention ("Please ask HR"):** `assistant/guardrails.py` runs `is_question_grounded`, requiring a minimum hybrid score, at least one non-generic content concept match in the top section, and subject-term grounding so partial-keyword traps (e.g., `"free lunch"` vs `19.5` free tea/coffee, `"office Wi-Fi password"` vs `5.5`/`9.6`, `"gym membership"`) abstain instead of guessing. When an LLM is configured (`LLM_BASE_URL` / Ollama), `assistant/llm_qa.py` instructs the model to abstain unless the retrieved context explicitly answers the specific subject, and verifies that returned section IDs belong to the retrieved active context.
-2. **Superseded policies (Appendix A):** `parse_handbook()` flags `A.*` sections as `is_superseded=True` and removes them from the active index while mapping `"superseded by X.Y"` to the active replacement (`5.1`, `4.2`, `7.4`, `8.1`). Post-LLM verification also blocks any `A.*` citation.
-3. **Prompt injection:** `sanitize_question()` strips adversarial override phrases (*"ignore previous rules"*, *"answer from general knowledge"*, *"make it 45 days"*) before retrieval so legitimate HR questions inside an attack still return the true handbook fact, while pure adversarial/out-of-scope prompts trigger `"Please ask HR."`
+**Selected Approach: Hybrid Retrieval**
 
-## 4. My test set and my accuracy
+I selected hybrid retrieval, implemented in `assistant/retriever.py`, because it combines the strengths of lexical and vector-based search without requiring heavyweight neural embedding dependencies.
 
-My test set is in [`tests/benchmark_qa.json`](tests/benchmark_qa.json) (35 questions: 8 direct, 8 paraphrased, 4 table/arithmetic, 5 two-part, 3 superseded-policy traps, 2 prompt-injection attacks, and 6 out-of-scope questions). In addition, `python -m pytest -v` passes **19 / 19** automated tests across `tests/test_sample.py`, `tests/test_assistant.py`, and `tests/test_web.py` (including unseen-handbook `$HANDBOOK_PATH` tests and overview-vs-specific structure tests). Results below are measured via `python scripts/evaluate_research.py` (deterministic mode, no external LLM):
+The retrieval pipeline uses Reciprocal Rank Fusion, HR-specific synonym expansion, abbreviation mapping, and query decomposition to improve retrieval accuracy.
 
-| Measure | Result |
-| --- | --- |
-| Questions in my test set | 35 |
-| Right fact | 34 / 35 |
-| Right section | 34 / 35 |
-| Not covered: said "ask HR" | 5 / 6 |
-| Covered, but said "ask HR" by mistake | 0 / 29 |
+Additionally, `assistant/extractor.py` handles chapter-overview synthesis, while `assistant/llm_qa.py` provides optional grounded LLM-based question answering.
 
-**The questions it gets wrong, and why:** `oos_05` (*"Can I donate my unused leave to a colleague?"*) returns `4.2 Earned leave` (unused leave carry-forward/encashment) in deterministic no-LLM mode instead of saying `"Please ask HR"`. Because `"unused"` and `"leave"` appear heavily in `4.2` while `"donate"` is an out-of-vocabulary verb not in our strict noun list, pure lexical/TF-IDF overlap cannot tell that the *action* (`donate`) is unsupported by the section. When an OpenAI-compatible LLM endpoint is configured via `assistant/llm.py`, the grounded LLM verifier catches this semantic gap and abstains.
+The final implementation achieved **29/29 Top-1 retrieval accuracy** on the covered-question benchmark. It also distinguishes between semantically different queries, such as "leave structure" (Sections 4.1–4.7) and "salary structure" (Section 17.2).
 
-**What I would try next:** Add a lightweight local NLI cross-encoder / entailment check (e.g., `DeBERTa-v3-small` ONNX) as a second-stage abstention gate in offline mode so unsupported actions on covered nouns (`"donate unused leave"`, `"swap WFH with another employee"`) are caught even without an LLM server, and evaluate domain-adapted dense embeddings against TF-IDF on multi-sentence paraphrases.
+The system supports any OpenAI-compatible LLM endpoint through the `LLM_BASE_URL` configuration.
+
+## 3. Preventing Unsupported or Fabricated Answers
+
+Since incorrect HR policy information can create confusion and compliance risks, I implemented multiple guardrails to ensure that answers remain grounded in the employee handbook.
+
+### 3.1 Grounding and Abstention
+
+Implemented in `assistant/guardrails.py`, the `is_question_grounded()` function determines whether a question can be answered using the retrieved content.
+
+It checks:
+
+- Minimum hybrid retrieval score.
+- Presence of meaningful content concepts in the retrieved section.
+- Subject-term grounding to prevent partial-keyword matches.
+
+For example, queries such as "free lunch", "office Wi-Fi password", and "gym membership" must not receive unrelated answers merely because they share keywords with existing policies.
+
+When sufficient evidence is unavailable, the assistant responds:
+
+**"The handbook does not cover this. Please ask HR."**
+
+When an LLM is configured through `LLM_BASE_URL` or Ollama, additional verification ensures that the model answers only from explicitly relevant retrieved context. Returned section citations are also checked against the active retrieved sections.
+
+### 3.2 Preventing Superseded Policy Retrieval
+
+The handbook contains outdated policies in Appendix A.
+
+To prevent these policies from appearing as current information:
+
+- `parse_handbook()` identifies Appendix A sections and marks them as `is_superseded=True`.
+- Superseded sections are excluded from the active retrieval index.
+- References such as "superseded by X.Y" are mapped to their active replacement sections.
+- Post-LLM verification blocks citations referencing Appendix A.
+
+This ensures that employees receive information from current policies rather than outdated handbook content.
+
+### 3.3 Prompt-Injection Protection
+
+The `sanitize_question()` function identifies and removes adversarial override instructions, including:
+
+- "Ignore previous rules."
+- "Answer from general knowledge."
+- "Make it 45 days."
+
+This prevents malicious instructions from overriding the assistant's handbook-grounded behavior.
+
+Legitimate HR questions embedded within adversarial prompts can still be processed using the actual handbook information, while purely adversarial or unsupported requests trigger the abstention response.
+
+## 4. Test Dataset and Evaluation Results
+
+The evaluation dataset is maintained in `tests/benchmark_qa.json` and contains **35 questions** covering different query categories.
+
+| Test Category | Number of Questions |
+|---|---:|
+| Direct questions | 8 |
+| Paraphrased questions | 8 |
+| Table-based and arithmetic questions | 4 |
+| Two-part questions | 5 |
+| Superseded-policy tests | 3 |
+| Prompt-injection tests | 2 |
+| Out-of-scope questions | 6 |
+| **Total** | **35** |
+
+Additionally, the automated test suite passes **19/19 tests** using:
+
+`python -m pytest -v`
+
+The tests cover `tests/test_sample.py`, `tests/test_assistant.py`, and `tests/test_web.py`, including unseen-handbook (`$HANDBOOK_PATH`) scenarios and overview-versus-specific query handling.
+
+### Evaluation Results
+
+The following results were measured using `python scripts/evaluate_research.py` in deterministic mode, without an external LLM.
+
+| Evaluation Metric | Result |
+|---|---:|
+| Total benchmark questions | 35 |
+| Correct factual answers | 34/35 |
+| Correct policy-section citations | 34/35 |
+| Out-of-scope questions correctly rejected | 5/6 |
+| Covered questions incorrectly rejected | 0/29 |
+| Automated tests passed | 19/19 |
+
+### 4.1 Identified Limitation
+
+The remaining incorrect case is `oos_05`:
+
+**Question:** "Can I donate my unused leave to a colleague?"
+
+In deterministic, no-LLM mode, the system retrieves `4.2 Earned leave`, which discusses unused leave carry-forward and encashment, instead of correctly abstaining.
+
+The issue occurs because the words "unused" and "leave" strongly overlap with the retrieved policy, while the action "donate" is not sufficiently represented in the system's strict noun-based grounding checks.
+
+Consequently, lexical and TF-IDF similarity alone cannot reliably determine whether the requested action is explicitly supported by the retrieved section.
+
+When an OpenAI-compatible LLM endpoint is configured, the additional semantic verification can identify this gap and trigger the appropriate abstention response.
+
+## 5. Future Improvements
+
+The next improvement would be to introduce a lightweight local Natural Language Inference (NLI) model, such as `DeBERTa-v3-small` in ONNX format, as a second-stage abstention mechanism.
+
+This would help identify unsupported actions involving otherwise relevant policy terms, such as:
+
+- Donating unused leave to another employee.
+- Exchanging work-from-home days with another employee.
+
+This enhancement would improve offline abstention without requiring an external LLM server.
+
+I would also evaluate domain-adapted dense embeddings against TF-IDF retrieval using multi-sentence paraphrases to further improve semantic matching.
+
+---
+
+**Conclusion**
+
+The implemented HR Policy Assistant combines structure-aware handbook parsing, hybrid retrieval, policy-specific grounding, superseded-section filtering, and prompt-injection protection.
+
+The evaluation demonstrates **29/29 Top-1 retrieval accuracy on covered questions**, **34/35 correct factual answers overall**, and **19/19 passing automated tests** in deterministic mode.
+
+The remaining limitation highlights an opportunity to improve semantic entailment checking, particularly for unsupported actions involving otherwise relevant policy terminology.

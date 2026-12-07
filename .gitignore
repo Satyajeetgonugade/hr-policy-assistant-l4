@@ -1,4 +1,4 @@
-# Generated handbook & sample outputs (must not be committed per AZ4C rules)
+# Generated handbook & sample outputs (regenerated locally via data/generate.py)
 data/handbook.md
 data/sample_qa.json
 
