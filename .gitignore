@@ -1,0 +1,27 @@
+# Generated handbook & sample outputs (must not be committed per AZ4C rules)
+data/handbook.md
+data/sample_qa.json
+
+# Python caches & compiled bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Testing & coverage artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments & secrets
+.env
+.env.*
+.venv/
+venv/
+env/
+
+# IDE & OS clutter
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db

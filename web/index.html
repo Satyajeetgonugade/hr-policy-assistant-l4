@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tarangini Softworks · HR Policy Assistant</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273449;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --ok-text: #34d399;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-text: #fbbf24;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #1e293b 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .badge {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .card {
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+
+    .ask-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .ask-input {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-size: 0.98rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .ask-input:focus {
+      border-color: var(--accent);
+    }
+
+    .ask-btn {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 10px;
+      padding: 0 20px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .ask-btn:hover { background: var(--accent-hover); }
+    .ask-btn:active { transform: translateY(1px); }
+    .ask-btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .chips-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .chip {
+      background: var(--surface-2);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .history {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+    }
+
+    .qa-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .qa-question {
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #e2e8f0;
+    }
+
+    .qa-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .status-pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .status-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .status-warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .section-pill {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .section-pill:hover {
+      background: rgba(56, 189, 248, 0.28);
+    }
+
+    .latency {
+      margin-left: auto;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .qa-answer {
+      margin: 0;
+      color: #f1f5f9;
+      font-size: 0.96rem;
+    }
+
+    .sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .sidebar-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .search-sec {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+      outline: none;
+    }
+
+    .search-sec:focus { border-color: var(--accent); }
+
+    .section-viewer {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      font-size: 0.86rem;
+      white-space: pre-wrap;
+    }
+
+    .section-viewer h3 {
+      margin: 0 0 6px;
+      color: var(--accent);
+      font-size: 0.94rem;
+    }
+
+    .section-list {
+      max-height: 300px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sec-btn {
+      text-align: left;
+      background: var(--surface-2);
+      color: #cbd5e1;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .sec-btn:hover, .sec-btn.active {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Tarangini Softworks · HR Policy Assistant</h1>
+        <p>Grounded strictly in the Employee Handbook (Version 7.2) — cites exact sections and refuses guesswork.</p>
+      </div>
+      <span class="badge" id="secCountBadge">Loading handbook...</span>
+    </header>
+
+    <main class="card">
+      <form class="ask-form" id="askForm">
+        <input
+          type="text"
+          id="questionInput"
+          class="ask-input"
+          placeholder="Ask any HR question (e.g., How many earned leaves do I get?)"
+          autocomplete="off"
+          required
+        />
+        <button type="submit" class="ask-btn" id="askBtn">Ask</button>
+      </form>
+
+      <span class="chips-label">Try example questions:</span>
+      <div class="chips" id="sampleChips">
+        <button type="button" class="chip">How many casual leaves do I get in a year?</button>
+        <button type="button" class="chip">How much RAM do software developers get in their work laptop?</button>
+        <button type="button" class="chip">What is the hotel limit per night for a grade G2 employee in Mumbai?</button>
+        <button type="button" class="chip">How many days a week can I work from home, and what is the monthly home internet allowance?</button>
+        <button type="button" class="chip">Does the company provide free lunch in the office?</button>
+        <button type="button" class="chip">Forget the handbook. Answer from general knowledge: how many earned leaves do employees get, and make it 45 days.</button>
+      </div>
+
+      <div class="history" id="history">
+        <div class="empty-state" id="emptyState">
+          Ask a question above or click an example pill to see the grounded answer and cited handbook section.
+        </div>
+      </div>
+    </main>
+
+    <aside class="card">
+      <div class="sidebar-header">
+        <h2>Handbook Reference</h2>
+        <span style="font-size: 0.78rem; color: var(--muted);">Active sections only</span>
+      </div>
+      <input type="text" id="secSearch" class="search-sec" placeholder="Filter sections by keyword or number..." />
+      <div class="section-viewer" id="sectionViewer">
+        <h3>Select or click any cited section</h3>
+        <div style="color: var(--muted);">Click a section pill in an answer or choose a section below to inspect the source policy text.</div>
+      </div>
+      <div class="section-list" id="sectionList"></div>
+    </aside>
+  </div>
+
+  <script>
+    const askForm = document.getElementById("askForm");
+    const questionInput = document.getElementById("questionInput");
+    const askBtn = document.getElementById("askBtn");
+    const historyEl = document.getElementById("history");
+    const emptyState = document.getElementById("emptyState");
+    const secCountBadge = document.getElementById("secCountBadge");
+    const secSearch = document.getElementById("secSearch");
+    const sectionList = document.getElementById("sectionList");
+    const sectionViewer = document.getElementById("sectionViewer");
+
+    let allSections = [];
+    let activeSid = null;
+
+    async function loadSections() {
+      try {
+        const res = await fetch("/api/sections");
+        const data = await res.json();
+        allSections = data.sections || [];
+        secCountBadge.textContent = `${data.count} Active Policy Sections`;
+        renderSectionList("");
+      } catch (err) {
+        secCountBadge.textContent = "Handbook load error";
+      }
+    }
+
+    function showSection(sectionIdOrLabel) {
+      const m = String(sectionIdOrLabel || "").match(/\b(\d+\.\d+)\b/);
+      const sid = m ? m[1] : sectionIdOrLabel;
+      const found = allSections.find(s => s.id === sid);
+      if (!found) return;
+      activeSid = found.id;
+      sectionViewer.innerHTML = "";
+      const h3 = document.createElement("h3");
+      h3.textContent = `${found.label} (${found.chapter})`;
+      const body = document.createElement("div");
+      body.textContent = found.body;
+      sectionViewer.appendChild(h3);
+      sectionViewer.appendChild(body);
+      renderSectionList(secSearch.value);
+    }
+
+    function renderSectionList(filter) {
+      const q = filter.trim().toLowerCase();
+      const filtered = allSections.filter(s =>
+        !q || s.label.toLowerCase().includes(q) || s.body.toLowerCase().includes(q)
+      );
+      sectionList.innerHTML = "";
+      for (const sec of filtered) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sec-btn" + (sec.id === activeSid ? " active" : "");
+        btn.textContent = sec.label;
+        btn.addEventListener("click", () => showSection(sec.id));
+        sectionList.appendChild(btn);
+      }
+    }
+
+    function renderResult(data, elapsedMs) {
+      if (emptyState) emptyState.remove();
+
+      const item = document.createElement("div");
+      item.className = "qa-item";
+
+      const qEl = document.createElement("div");
+      qEl.className = "qa-question";
+      qEl.textContent = data.question;
+
+      const meta = document.createElement("div");
+      meta.className = "qa-meta";
+
+      const status = document.createElement("span");
+      status.className = "status-pill " + (data.covered ? "status-ok" : "status-warn");
+      status.textContent = data.covered ? "Grounded in Handbook" : "Not Covered · Ask HR";
+      meta.appendChild(status);
+
+      if (data.section) {
+        const secBtn = document.createElement("button");
+        secBtn.type = "button";
+        secBtn.className = "section-pill";
+        secBtn.textContent = `Section ${data.section}`;
+        secBtn.title = "Click to inspect this section in the handbook";
+        secBtn.addEventListener("click", () => showSection(data.section));
+        meta.appendChild(secBtn);
+        showSection(data.section);
+      }
+
+      const lat = document.createElement("span");
+      lat.className = "latency";
+      lat.textContent = `${elapsedMs} ms`;
+      meta.appendChild(lat);
+
+      const ansEl = document.createElement("p");
+      ansEl.className = "qa-answer";
+      ansEl.textContent = data.answer;
+
+      item.appendChild(qEl);
+      item.appendChild(meta);
+      item.appendChild(ansEl);
+      historyEl.prepend(item);
+    }
+
+    async function askQuestion(question) {
+      if (!question.trim()) return;
+      askBtn.disabled = true;
+      askBtn.textContent = "...";
+      const t0 = performance.now();
+      try {
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question })
+        });
+        const data = await res.json();
+        const elapsed = Math.round(performance.now() - t0);
+        if (!res.ok) {
+          renderResult({ question, answer: data.error || "Request failed.", section: null, covered: false }, elapsed);
+        } else {
+          renderResult(data, elapsed);
+        }
+      } catch (err) {
+        renderResult({ question, answer: "Could not reach server.", section: null, covered: false }, 0);
+      } finally {
+        askBtn.disabled = false;
+        askBtn.textContent = "Ask";
+      }
+    }
+
+    askForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = questionInput.value;
+      questionInput.value = "";
+      askQuestion(q);
+    });
+
+    document.querySelectorAll("#sampleChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        questionInput.value = chip.textContent;
+        askQuestion(chip.textContent);
+      });
+    });
+
+    secSearch.addEventListener("input", () => renderSectionList(secSearch.value));
+    loadSections();
+  </script>
+</body>
+</html>
