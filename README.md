@@ -61,8 +61,8 @@ Instead of guessing from general knowledge, the assistant answers strictly from 
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/Satyajeetgonugade/hr-policy-assistant-l4.git
+cd hr-policy-assistant-l4
 ```
 
 ### 2. Create and Activate a Virtual Environment *(recommended on a fresh machine)*
